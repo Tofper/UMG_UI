@@ -1,0 +1,64 @@
+// Custom Helper Functions for the Dynamic Background Material
+
+// Hash function for pseudo-random values
+float2 hash22(float2 p)
+{
+    p = float2(dot(p, float2(127.1, 311.7)),
+               dot(p, float2(269.5, 183.3)));
+    return frac(sin(p) * 43758.5453123);
+}
+
+// Noise function
+float noise(float2 p)
+{
+    float2 i = floor(p);
+    float2 f = frac(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+
+    float2 a = hash22(i);
+    float2 b = hash22(i + float2(1.0, 0.0));
+    float2 c = hash22(i + float2(0.0, 1.0));
+    float2 d = hash22(i + float2(1.0, 1.0));
+
+    float x1 = lerp(dot(a, f - float2(0.0, 0.0)),
+                    dot(b, f - float2(1.0, 0.0)), u.x);
+    float x2 = lerp(dot(c, f - float2(0.0, 1.0)),
+                    dot(d, f - float2(1.0, 1.0)), u.x);
+
+    return lerp(x1, x2, u.y) * 0.5 + 0.5;
+}
+
+// Bezier curve
+float2 bezier(float2 p1, float2 ctrl, float2 p2, float t)
+{
+    float oneMinusT = 1.0 - t;
+    return oneMinusT * oneMinusT * p1 + 2.0 * oneMinusT * t * ctrl + t * t * p2;
+}
+
+// SDF for a line segment
+float lineSDF(float2 p, float2 a, float2 b)
+{
+    float2 pa = p - a;
+    float2 ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    float2 d = pa - ba * h;
+    return length(d);
+}
+
+// SDF for a bezier curve (approximation)
+float bezierSDF(float2 p, float2 p1, float2 ctrl, float2 p2, int segments)
+{
+    float minDist = 1000.0;
+    float2 lastPoint = p1;
+
+    // Use a non-static loop for compatibility
+    for (int i = 1; i <= segments; i++)
+    {
+        float t = (float)i / (float)segments;
+        float2 currentPoint = bezier(p1, ctrl, p2, t);
+        float dist = lineSDF(p, lastPoint, currentPoint);
+        minDist = min(minDist, dist);
+        lastPoint = currentPoint;
+    }
+    return minDist;
+}
